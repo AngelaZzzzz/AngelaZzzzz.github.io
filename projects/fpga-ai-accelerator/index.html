@@ -6,11 +6,11 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="author" content="Angela Zheng">
-<meta name="dcterms.date" content="2026-10-15">
-<meta name="description" content="A hardware accelerator for neural-network inference implemented on an FPGA.">
+<meta name="author" content="Angela Zheng and Zachary Wood">
+<meta name="dcterms.date" content="2026-12-10">
+<meta name="description" content="A two-layer character-level transformer that generates names on a 5,280-LUT iCE40 FPGA, bit-exact against its Python reference at 0.36 ms per letter.">
 
-<title>AI Accelerator on FPGA – Angela Zheng</title>
+<title>iCE40 Transformer Accelerator – Angela Zheng</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -54,6 +54,9 @@ ul.task-list li input[type="checkbox"] {
 <link href="../../site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link href="../../site_libs/bootstrap/bootstrap-dark-c6b326e6aa96b0492673e4f3a0e0d1eb.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="../../site_libs/bootstrap/bootstrap-be19bfd299d201ad2a610e10f8bdce5d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script src="../../site_libs/quarto-contrib/glightbox/glightbox.min.js"></script>
+<link href="../../site_libs/quarto-contrib/glightbox/glightbox.min.css" rel="stylesheet">
+<link href="../../site_libs/quarto-contrib/glightbox/lightbox.css" rel="stylesheet">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -85,9 +88,9 @@ ul.task-list li input[type="checkbox"] {
 
 
 <link rel="stylesheet" href="../../styles.css">
-<meta property="og:title" content="AI Accelerator on FPGA – Angela Zheng">
-<meta property="og:description" content="A hardware accelerator for neural-network inference implemented on an FPGA.">
-<meta property="og:image" content="https://angelazzzzz.github.io/projects/fpga-ai-accelerator/cover.svg">
+<meta property="og:title" content="iCE40 Transformer Accelerator – Angela Zheng">
+<meta property="og:description" content="A two-layer character-level transformer that generates names on a 5,280-LUT iCE40 FPGA, bit-exact against its Python reference at 0.36 ms per letter.">
+<meta property="og:image" content="https://angelazzzzz.github.io/projects/fpga-ai-accelerator/setup_photo.jpg">
 <meta property="og:site_name" content="Angela Zheng">
 </head>
 
@@ -320,6 +323,12 @@ ul.task-list li input[type="checkbox"] {
    
   <ul>
   <li><a href="#overview" id="toc-overview" class="nav-link active" data-scroll-target="#overview">Overview</a></li>
+  <li><a href="#my-contributions" id="toc-my-contributions" class="nav-link" data-scroll-target="#my-contributions">My contributions</a></li>
+  <li><a href="#system" id="toc-system" class="nav-link" data-scroll-target="#system">System</a></li>
+  <li><a href="#the-model" id="toc-the-model" class="nav-link" data-scroll-target="#the-model">The model</a></li>
+  <li><a href="#fpga-design" id="toc-fpga-design" class="nav-link" data-scroll-target="#fpga-design">FPGA design</a></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a></li>
+  <li><a href="#full-report" id="toc-full-report" class="nav-link" data-scroll-target="#full-report">Full report</a></li>
   </ul>
 </nav>
     </div>
@@ -329,17 +338,18 @@ ul.task-list li input[type="checkbox"] {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">AI Accelerator on FPGA</h1>
+<h1 class="title">iCE40 Transformer Accelerator</h1>
   <div class="quarto-categories">
-    <div class="quarto-category">In Progress</div>
+    <div class="quarto-category">SystemVerilog</div>
     <div class="quarto-category">FPGA</div>
     <div class="quarto-category">Hardware Acceleration</div>
+    <div class="quarto-category">STM32</div>
   </div>
   </div>
 
 <div>
   <div class="description">
-    A hardware accelerator for neural-network inference implemented on an FPGA.
+    A two-layer character-level transformer that generates names on a 5,280-LUT iCE40 FPGA, bit-exact against its Python reference at 0.36 ms per letter.
   </div>
 </div>
 
@@ -349,14 +359,14 @@ ul.task-list li input[type="checkbox"] {
     <div>
     <div class="quarto-title-meta-heading">Author</div>
     <div class="quarto-title-meta-contents">
-             <p>Angela Zheng </p>
+             <p>Angela Zheng and Zachary Wood </p>
           </div>
   </div>
     
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">October 15, 2026</p>
+      <p class="date">December 10, 2026</p>
     </div>
   </div>
   
@@ -368,12 +378,198 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<p><span class="status-pill">In progress</span></p>
-<!-- TODO: replace this placeholder with the project write-up -->
+<div class="project-meta">
+<p><strong>Course</strong> · E155 Microprocessor-Based Systems, Harvey Mudd College (final project, with Zachary Wood)</p>
+<p><strong>Timeline</strong> · Fall 2026</p>
+<p><strong>Tools</strong> · SystemVerilog, Lattice Radiant, QuestaSim, C (STM32L432KC), Python</p>
+<p><strong>Links</strong> · <a href="https://angelazzzzz.github.io/ice40-transformer-accelerator/">Project report</a> · <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator">Source code</a> · <a href="https://drive.google.com/file/d/1s4Egj_6GKyIa2JtCWXNTCxYh9zsBFzNR/view">Demo video</a></p>
+</div>
 <section id="overview" class="level2">
 <h2 class="anchored" data-anchor-id="overview">Overview</h2>
-<p>I’m building a hardware accelerator for neural-network inference on an FPGA.</p>
-<p>Check back soon for the architecture, resource and performance results, and a demo.</p>
+<p>This project runs a two-layer character-level transformer, based on Andrej Karpathy’s <a href="https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95">microgpt</a>, on an iCE40UP5K FPGA. You type the start of a name on a PS/2 keyboard and press Enter, and the finished name appears on a VGA monitor. Typed letters are white and generated letters are green.</p>
+<p>An STM32L432KC microcontroller loads the model into the FPGA at power-up, sends each letter over SPI, and samples the next letter from the 27 scores the FPGA returns. The FPGA runs the model as a program of vector instructions on eight multiply-accumulate lanes. Its output matches our Python integer reference model bit for bit, in simulation and on hardware.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><a href="setup_photo.jpg" class="lightbox" data-gallery="quarto-lightbox-gallery-1" title="The finished system: a VGA monitor showing generated names, the FPGA and MCU boards on a breadboard, and a PS/2 keyboard."><img src="setup_photo.jpg" class="img-fluid figure-img" alt="A VGA monitor showing generated names next to a breadboard with the FPGA and MCU boards and a PS/2 keyboard"></a></p>
+<figcaption>The finished system: a VGA monitor showing generated names, the FPGA and MCU boards on a breadboard, and a PS/2 keyboard.</figcaption>
+</figure>
+</div>
+<div class="stat-grid">
+<div class="stat">
+<p><span class="stat-num">357 µs</span> <span class="stat-label">FPGA compute time per letter</span></p>
+</div>
+<div class="stat">
+<p><span class="stat-num">4,748</span> <span class="stat-label">of 5,280 LUTs (90%)</span></p>
+</div>
+<div class="stat">
+<p><span class="stat-num">102,784</span> <span class="stat-label">8-bit weights</span></p>
+</div>
+<div class="stat">
+<p><span class="stat-num">48 MHz</span> <span class="stat-label">core clock, 0.56 ns slack</span></p>
+</div>
+</div>
+</section>
+<section id="my-contributions" class="level2">
+<h2 class="anchored" data-anchor-id="my-contributions">My contributions</h2>
+<p>Zach and I split the design along the interface spec we wrote together. My part was most of the FPGA datapath and the display:</p>
+<ul>
+<li><strong>Execution units</strong>: the eight multiply-accumulate lanes, the matrix-vector engine, the requantizer, the element-wise unit, and the key/value cache writer.</li>
+<li><strong>RMSNorm and softmax units</strong>: fixed-point implementations that use 256-entry lookup tables in place of square root, exponential and division.</li>
+<li><strong>Memories</strong>: the SPRAM wrapper, the vector register file and the score buffer.</li>
+<li><strong>VGA text display</strong>: the PLL, timing generator, text buffer, font ROM, renderer and the scroll clock crossing.</li>
+<li><strong>Shared work</strong>: the top level, the self-checking testbenches, and the MCU firmware.</li>
+</ul>
+<p>Zach wrote the model training and quantization flow, the bit-exact integer reference model, the assembler and instruction-set simulator, and the FPGA’s SPI slave, command decoder and sequencer.</p>
+</section>
+<section id="system" class="level2">
+<h2 class="anchored" data-anchor-id="system">System</h2>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><a href="system_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-2" title="System block diagram."><img src="system_block_diagram.png" class="img-fluid figure-img" alt="Block diagram showing the PS/2 keyboard, STM32 MCU, iCE40 FPGA and VGA monitor"></a></p>
+<figcaption>System block diagram.</figcaption>
+</figure>
+</div>
+<p>A typed letter goes from the keyboard to the MCU, then to the FPGA over SPI. The FPGA runs the model for that letter and raises a DONE line. The MCU reads the 27 scores, applies softmax, samples the next letter with its hardware random number generator, and writes it to the FPGA’s text buffer. Generation stops at the end-of-word symbol or at 15 characters.</p>
+</section>
+<section id="the-model" class="level2">
+<h2 class="anchored" data-anchor-id="the-model">The model</h2>
+<table class="table-striped table-hover caption-top table">
+<caption>Model parameters.</caption>
+<thead>
+<tr class="header">
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Layers</td>
+<td>2</td>
+</tr>
+<tr class="even">
+<td>Width</td>
+<td>64</td>
+</tr>
+<tr class="odd">
+<td>Attention heads</td>
+<td>4, each of width 16</td>
+</tr>
+<tr class="even">
+<td>MLP width</td>
+<td>256</td>
+</tr>
+<tr class="odd">
+<td>Context length</td>
+<td>16 letters</td>
+</tr>
+<tr class="even">
+<td>Vocabulary</td>
+<td>27 symbols (26 letters plus start/end)</td>
+</tr>
+<tr class="odd">
+<td>Weights</td>
+<td>102,784, 8 bits each</td>
+</tr>
+<tr class="even">
+<td>Activations</td>
+<td>16 bits, with 32-bit accumulators</td>
+</tr>
+</tbody>
+</table>
+<p>The quantized integer model has a validation loss of 1.977 nats per letter. The floating-point model has 1.975.</p>
+</section>
+<section id="fpga-design" class="level2">
+<h2 class="anchored" data-anchor-id="fpga-design">FPGA design</h2>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><a href="gpt_top_block_diagram.png" class="lightbox" data-gallery="quarto-lightbox-gallery-3" title="Block diagram of the FPGA top level."><img src="gpt_top_block_diagram.png" class="img-fluid figure-img" alt="Block diagram of the FPGA top level with the vector processor and the VGA text controller"></a></p>
+<figcaption>Block diagram of the FPGA top level.</figcaption>
+</figure>
+</div>
+<p>The FPGA holds two independent subsystems. A transformer vector processor runs at 48 MHz from the iCE40’s internal oscillator. A VGA text controller runs at 25.125 MHz from a PLL.</p>
+<p><strong>Instruction set.</strong> A sequencer reads vector instructions from a 256 × 48-bit program memory. There are eight instructions: <code>EMBED</code>, <code>MATVEC</code>, <code>KVSTORE</code>, <code>VADD</code>, <code>VRELU</code>, <code>RMSNORM</code>, <code>SOFTMAX</code> and <code>HALT</code>. The program for one letter is 54 instructions long.</p>
+<p><strong>Matrix-vector engine.</strong> Each of the eight lanes is one sysDSP block. The engine computes eight rows at a time. Every cycle it reads one 64-bit SPRAM word holding eight 8-bit weights, multiplies them by one shared 16-bit activation, and accumulates into 32 bits. A four-stage requantizer brings the results back to 16 bits. An R × C matrix takes about (R/8) × C cycles.</p>
+<p><strong>Attention cache.</strong> Keys and values are stored in SPRAM, so attention reduces to matrix-vector products on the same engine.</p>
+<p><strong>Timing closure.</strong> The matrix-vector datapath first reached 44.5 MHz. Pipelining the requantizer and duplicating a high-fanout enable brought the full design to 48 MHz with no setup or hold violations.</p>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<table class="table-striped table-hover caption-top table">
+<caption>Speed, measured with a timer on the MCU over seven generated names.</caption>
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Measurement</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>FPGA compute time per letter</td>
+<td>357 µs (identical on all 58 measured runs)</td>
+</tr>
+<tr class="even">
+<td>Total time per letter, with SPI and sampling</td>
+<td>about 0.6 ms</td>
+</tr>
+<tr class="odd">
+<td>Enter to finished name</td>
+<td>3.6 to 6.3 ms for names of 6 to 9 letters</td>
+</tr>
+<tr class="even">
+<td>Simulated cycles per letter</td>
+<td>17,475 (364 µs at a nominal 48 MHz)</td>
+</tr>
+</tbody>
+</table>
+<table class="table-striped table-hover caption-top table">
+<caption>FPGA resources from the Radiant map report.</caption>
+<thead>
+<tr class="header">
+<th>Resource</th>
+<th style="text-align: right;">Used</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>LUTs</td>
+<td style="text-align: right;">4,748 of 5,280 (90%)</td>
+</tr>
+<tr class="even">
+<td>Flip-flops</td>
+<td style="text-align: right;">2,247 of 5,280 (43%)</td>
+</tr>
+<tr class="odd">
+<td>sysDSP blocks</td>
+<td style="text-align: right;">8 of 8</td>
+</tr>
+<tr class="even">
+<td>SPRAM blocks</td>
+<td style="text-align: right;">4 of 4 (82% full)</td>
+</tr>
+<tr class="odd">
+<td>EBR blocks</td>
+<td style="text-align: right;">21 of 30 (70%)</td>
+</tr>
+<tr class="even">
+<td>PLL</td>
+<td style="text-align: right;">1 of 1</td>
+</tr>
+<tr class="odd">
+<td>I/O pins</td>
+<td style="text-align: right;">12 of 39</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Correctness.</strong> In simulation, the 27 scores and the attention cache match the integer model exactly after every letter of seven test prefixes. On hardware, a diagnostic build runs “alexandria” at boot and checks every score and every weight read back from SPRAM. All match.</p>
+<p><strong>Comparison.</strong> <a href="https://github.com/fguzman82/gateGPT">gateGPT</a> runs a model 12 times smaller in 14.5 to 18.6 µs per letter on a Virtex-5. Our design runs the larger model on a device with 13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency.</p>
+</section>
+<section id="full-report" class="level2">
+<h2 class="anchored" data-anchor-id="full-report">Full report</h2>
+<p>The <a href="https://angelazzzzz.github.io/ice40-transformer-accelerator/">project report</a> has the schematics, the MCU firmware design, the bill of materials and the references. The <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator">source code</a> includes the SystemVerilog, C and Python, and the <a href="https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md">interface spec</a> between the FPGA and the MCU.</p>
 
 
 </section>
@@ -819,6 +1015,38 @@ ul.task-list li input[type="checkbox"] {
     </div>
   </div>
 </footer>
+<script>var lightboxQuarto = GLightbox({"closeEffect":"zoom","descPosition":"bottom","loop":false,"openEffect":"zoom","selector":".lightbox"});
+(function() {
+  let previousOnload = window.onload;
+  window.onload = () => {
+    if (previousOnload) {
+      previousOnload();
+    }
+    lightboxQuarto.on('slide_before_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      const href = trigger.getAttribute('href');
+      if (href !== null) {
+        const imgEl = window.document.querySelector(`a[href="${href}"] img`);
+        if (imgEl !== null) {
+          const srcAttr = imgEl.getAttribute("src");
+          if (srcAttr && srcAttr.startsWith("data:")) {
+            slideConfig.href = srcAttr;
+          }
+        }
+      } 
+    });
+  
+    lightboxQuarto.on('slide_after_load', (data) => {
+      const { slideIndex, slideNode, slideConfig, player, trigger } = data;
+      if (window.Quarto?.typesetMath) {
+        window.Quarto.typesetMath(slideNode);
+      }
+    });
+  
+  };
+  
+})();
+          </script>
 
 
 
