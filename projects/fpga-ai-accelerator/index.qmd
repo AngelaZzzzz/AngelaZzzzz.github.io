@@ -1,18 +1,159 @@
 ---
-title: "AI Accelerator on FPGA"
-description: "A hardware accelerator for neural-network inference implemented on an FPGA."
-author: "Angela Zheng"
-date: "2026-10-15"
-image: cover.svg
-categories: [In Progress, FPGA, Hardware Acceleration]
+title: "iCE40 Transformer Accelerator"
+description: "A two-layer character-level transformer that generates names on a 5,280-LUT iCE40 FPGA, bit-exact against its Python reference at 0.36 ms per letter."
+author: "Angela Zheng and Zachary Wood"
+date: "2026-12-10"
+image: setup_photo.jpg
+categories: [SystemVerilog, FPGA, Hardware Acceleration, STM32]
 ---
 
-[In progress]{.status-pill}
+::: {.project-meta}
+**Course** · E155 Microprocessor-Based Systems, Harvey Mudd College (final project, with Zachary Wood)
 
-<!-- TODO: replace this placeholder with the project write-up -->
+**Timeline** · Fall 2026
+
+**Tools** · SystemVerilog, Lattice Radiant, QuestaSim, C (STM32L432KC), Python
+
+**Links** · [Project report](https://angelazzzzz.github.io/ice40-transformer-accelerator/) · [Source code](https://github.com/AngelaZzzzz/ice40-transformer-accelerator) · [Demo video](https://drive.google.com/file/d/1s4Egj_6GKyIa2JtCWXNTCxYh9zsBFzNR/view)
+:::
 
 ## Overview
 
-I'm building a hardware accelerator for neural-network inference on an FPGA.
+This project runs a two-layer character-level transformer, based on Andrej Karpathy's
+[microgpt](https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95), on an
+iCE40UP5K FPGA. You type the start of a name on a PS/2 keyboard and press Enter, and the
+finished name appears on a VGA monitor. Typed letters are white and generated letters are green.
 
-Check back soon for the architecture, resource and performance results, and a demo.
+An STM32L432KC microcontroller loads the model into the FPGA at power-up, sends each letter
+over SPI, and samples the next letter from the 27 scores the FPGA returns. The FPGA runs the
+model as a program of vector instructions on eight multiply-accumulate lanes. Its output
+matches our Python integer reference model bit for bit, in simulation and on hardware.
+
+![The finished system: a VGA monitor showing generated names, the FPGA and MCU boards on a breadboard, and a PS/2 keyboard.](setup_photo.jpg){fig-alt="A VGA monitor showing generated names next to a breadboard with the FPGA and MCU boards and a PS/2 keyboard"}
+
+::: {.stat-grid}
+::: {.stat}
+[357 µs]{.stat-num}
+[FPGA compute time per letter]{.stat-label}
+:::
+::: {.stat}
+[4,748]{.stat-num}
+[of 5,280 LUTs (90%)]{.stat-label}
+:::
+::: {.stat}
+[102,784]{.stat-num}
+[8-bit weights]{.stat-label}
+:::
+::: {.stat}
+[48 MHz]{.stat-num}
+[core clock, 0.56 ns slack]{.stat-label}
+:::
+:::
+
+## My contributions
+
+Zach and I split the design along the interface spec we wrote together. My part was most of
+the FPGA datapath and the display:
+
+- **Execution units**: the eight multiply-accumulate lanes, the matrix-vector engine, the
+  requantizer, the element-wise unit, and the key/value cache writer.
+- **RMSNorm and softmax units**: fixed-point implementations that use 256-entry lookup tables
+  in place of square root, exponential and division.
+- **Memories**: the SPRAM wrapper, the vector register file and the score buffer.
+- **VGA text display**: the PLL, timing generator, text buffer, font ROM, renderer and the
+  scroll clock crossing.
+- **Shared work**: the top level, the self-checking testbenches, and the MCU firmware.
+
+Zach wrote the model training and quantization flow, the bit-exact integer reference model,
+the assembler and instruction-set simulator, and the FPGA's SPI slave, command decoder and
+sequencer.
+
+## System
+
+![System block diagram.](system_block_diagram.png){fig-alt="Block diagram showing the PS/2 keyboard, STM32 MCU, iCE40 FPGA and VGA monitor"}
+
+A typed letter goes from the keyboard to the MCU, then to the FPGA over SPI. The FPGA runs
+the model for that letter and raises a DONE line. The MCU reads the 27 scores, applies softmax,
+samples the next letter with its hardware random number generator, and writes it to the FPGA's
+text buffer. Generation stops at the end-of-word symbol or at 15 characters.
+
+## The model
+
+| Parameter | Value |
+|---|---|
+| Layers | 2 |
+| Width | 64 |
+| Attention heads | 4, each of width 16 |
+| MLP width | 256 |
+| Context length | 16 letters |
+| Vocabulary | 27 symbols (26 letters plus start/end) |
+| Weights | 102,784, 8 bits each |
+| Activations | 16 bits, with 32-bit accumulators |
+
+: Model parameters. {.striped .hover}
+
+The quantized integer model has a validation loss of 1.977 nats per letter. The floating-point
+model has 1.975.
+
+## FPGA design
+
+![Block diagram of the FPGA top level.](gpt_top_block_diagram.png){fig-alt="Block diagram of the FPGA top level with the vector processor and the VGA text controller"}
+
+The FPGA holds two independent subsystems. A transformer vector processor runs at 48 MHz from
+the iCE40's internal oscillator. A VGA text controller runs at 25.125 MHz from a PLL.
+
+**Instruction set.** A sequencer reads vector instructions from a 256 × 48-bit program memory.
+There are eight instructions: `EMBED`, `MATVEC`, `KVSTORE`, `VADD`, `VRELU`, `RMSNORM`,
+`SOFTMAX` and `HALT`. The program for one letter is 54 instructions long.
+
+**Matrix-vector engine.** Each of the eight lanes is one sysDSP block. The engine computes
+eight rows at a time. Every cycle it reads one 64-bit SPRAM word holding eight 8-bit weights,
+multiplies them by one shared 16-bit activation, and accumulates into 32 bits. A four-stage
+requantizer brings the results back to 16 bits. An R × C matrix takes about (R/8) × C cycles.
+
+**Attention cache.** Keys and values are stored in SPRAM, so attention reduces to
+matrix-vector products on the same engine.
+
+**Timing closure.** The matrix-vector datapath first reached 44.5 MHz. Pipelining the
+requantizer and duplicating a high-fanout enable brought the full design to 48 MHz with no
+setup or hold violations.
+
+## Results
+
+| Measurement | Value |
+|---|---|
+| FPGA compute time per letter | 357 µs (identical on all 58 measured runs) |
+| Total time per letter, with SPI and sampling | about 0.6 ms |
+| Enter to finished name | 3.6 to 6.3 ms for names of 6 to 9 letters |
+| Simulated cycles per letter | 17,475 (364 µs at a nominal 48 MHz) |
+
+: Speed, measured with a timer on the MCU over seven generated names. {.striped .hover}
+
+| Resource | Used |
+|---|---:|
+| LUTs | 4,748 of 5,280 (90%) |
+| Flip-flops | 2,247 of 5,280 (43%) |
+| sysDSP blocks | 8 of 8 |
+| SPRAM blocks | 4 of 4 (82% full) |
+| EBR blocks | 21 of 30 (70%) |
+| PLL | 1 of 1 |
+| I/O pins | 12 of 39 |
+
+: FPGA resources from the Radiant map report. {.striped .hover}
+
+**Correctness.** In simulation, the 27 scores and the attention cache match the integer model
+exactly after every letter of seven test prefixes. On hardware, a diagnostic build runs
+"alexandria" at boot and checks every score and every weight read back from SPRAM. All match.
+
+**Comparison.** [gateGPT](https://github.com/fguzman82/gateGPT) runs a model 12 times smaller
+in 14.5 to 18.6 µs per letter on a Virtex-5. Our design runs the larger model on a device with
+13 times fewer logic elements and 8 times fewer DSP blocks, at about 20 times the latency.
+
+## Full report
+
+The [project report](https://angelazzzzz.github.io/ice40-transformer-accelerator/) has the
+schematics, the MCU firmware design, the bill of materials and the references. The
+[source code](https://github.com/AngelaZzzzz/ice40-transformer-accelerator) includes the
+SystemVerilog, C and Python, and the
+[interface spec](https://github.com/AngelaZzzzz/ice40-transformer-accelerator/blob/main/docs/interface_spec.md)
+between the FPGA and the MCU.
